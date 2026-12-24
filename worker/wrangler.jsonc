@@ -3,6 +3,5 @@
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
   "triggers": { "crons": ["*/5 * * * *"] },
-  // Put the real id here after creating the namespace
-  "kv_namespaces": [{ "binding": "DATA", "id": "" }]
+  "kv_namespaces": [{ "binding": "DATA", "id": "a8b3178cbc6d4bd198f8a3ccdba5fc7d" }]
 }

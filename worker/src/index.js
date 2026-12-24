@@ -94,13 +94,21 @@ async function fetchShares(state, now, count) {
   state.shares ||= {};
   const due = COMPANIES.map((c) => [c, state.shares[c[0]]?.checked || 0])
     .filter(([, at]) => now - at > 3 * DAY).sort((a, b) => a[1] - b[1]).slice(0, count);
+  let done = 0;
   for (const [[t, , cik, adr]] of due) {
     const id = String(cik).padStart(10, '0');
     const maxAge = adr ? 500 : 220;
     // The cover-page count leaves out companies with several share classes; their earnings-per-share count covers all of them
-    const found = latestShares(await getJson(`${SEC}${id}/dei/EntityCommonStockSharesOutstanding.json`), now, maxAge)
-      || latestShares(await getJson(`${SEC}${id}/us-gaap/WeightedAverageNumberOfDilutedSharesOutstanding.json`), now, maxAge);
+    let found;
+    try {
+      found = latestShares(await getJson(`${SEC}${id}/dei/EntityCommonStockSharesOutstanding.json`), now, maxAge)
+        || latestShares(await getJson(`${SEC}${id}/us-gaap/WeightedAverageNumberOfDilutedSharesOutstanding.json`), now, maxAge);
+    } catch (e) {
+      if (!done) throw e;
+      break; // keep the ones that worked, and carry on from here next time
+    }
     state.shares[t] = { ...(found || state.shares[t]), checked: now };
+    done++;
   }
 }
 
@@ -109,13 +117,13 @@ const key = (env) => (env.COINGECKO_KEY ? { 'x-cg-demo-api-key': env.COINGECKO_K
 /** One small job each time, to stay inside the free plan's 10 milliseconds of computing */
 export async function tick(env, now) {
   const state = (await env.DATA.get('state', 'json')) || {};
-  const job = Math.floor(now / 300e3) % 3;
+  const job = Math.floor(now / 60e3 / (env.PACE || 5)) % 3;
   try {
     if (job === 0) await fetchCoins(state, env, now);
     else if (job === 1) await fetchStocks(state, env, now);
-    else await fetchShares(state, now, 6);
+    else await fetchShares(state, now, 12);
   } catch (e) {
-    console.error(String(e)); // the last good copy stays up
+    await env.DATA.put('error', `${new Date(now).toISOString()} job ${job}: ${e}`); // the last good copy stays up
     return;
   }
   await env.DATA.put('state', JSON.stringify(state));

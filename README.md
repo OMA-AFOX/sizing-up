@@ -21,7 +21,9 @@ No build step: serve this folder with `python3 -m http.server`. `npm test` check
 
 ## Publishing the Worker
 
-Create a KV namespace, put its id in `worker/wrangler.jsonc`, then run `npx wrangler deploy` in `worker/`. Set `COINGECKO_KEY` with `npx wrangler secret put COINGECKO_KEY`. It runs without a key, but the shared limit is unreliable. All the companies take about 6 hours to fill in the first time.
+The last failure, if any, is under `error` in the KV namespace.
+
+Pushing here doesn't publish it: run `npx wrangler deploy` in `worker/`, signed in to the Cloudflare account, or upload it through the Cloudflare API (list `COINGECKO_KEY` as an inherited binding, or the upload drops it). It needs `COINGECKO_KEY`, a free CoinGecko Demo key, saved as a secret on the Worker. Without one, CoinGecko refuses Cloudflare's shared addresses (error 429). All the companies take about 3 hours to fill in the first time.
 
 ## Adding a company
 
