@@ -9,8 +9,8 @@ const OZ_PER_TONNE = 32150.7466;
 const GOLD_TONNES = 224200;
 const DAY = 86400e3;
 
-// Copies of something already in the list: wrapped or staked coins, and tokens standing in for gold, stocks or funds
-const COPY = /wrapped|staked|bridged|\bpeg(ged)?\b|xstock|tokenized|\bgold\b|treasury|heloc|liquidity fund|\b[a-z]{1,3}eth\b/i;
+// Copies of something already in the list: wrapped or staked coins, and tokens standing in for gold, stocks, loans or funds
+const COPY = /wrapped|staked|bridged|\bpeg(ged)?\b|xstock|tokenized|\bgold\b|treasury|heloc|\bfunds?\b|\bCLO\b|\bSS(TN|TL|L)\b|\bvault\b|warrants|dollar yield|usyc|fasanara|\b[a-z]{1,3}eth\b/i;
 const COPY_IDS = new Set(['pax-gold', 'tether-gold', 'coinbase-wrapped-btc', 'lombard-staked-btc', 'blackrock-usd-institutional-digital-liquidity-fund', 'figure-heloc', 'susds', 'ethena-staked-usde', 'jito-staked-sol', 'weth']);
 export const isCopy = (c) => COPY_IDS.has(c.id) || (c.id !== 'ethereum' && COPY.test(c.name));
 

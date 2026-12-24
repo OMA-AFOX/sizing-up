@@ -6,8 +6,8 @@ const NOW = Math.floor(Date.parse('2026-12-24T00:00:00Z') / 900e3) * 900e3; // j
 const coin = (id, symbol, name, p, m) => ({ id, symbol, name, current_price: p, market_cap: m, price_change_percentage_24h: 1.5, total_volume: 5 });
 
 test('copies are left out, real coins stay', () => {
-  for (const [id, n] of [['wrapped-bitcoin', 'Wrapped Bitcoin'], ['staked-ether', 'Lido Staked Ether'], ['pax-gold', 'PAX Gold'], ['weth', 'WETH'], ['wrapped-eeth', 'Wrapped eETH']]) assert.ok(isCopy({ id, name: n }), n);
-  for (const [id, n] of [['bitcoin', 'Bitcoin'], ['ethereum', 'Ethereum'], ['ethereum-classic', 'Ethereum Classic'], ['tether', 'Tether'], ['dogecoin', 'Dogecoin'], ['ondo-finance', 'Ondo'], ['usd-coin', 'USDC']]) assert.ok(!isCopy({ id, name: n }), n);
+  for (const [id, n] of [['wrapped-bitcoin', 'Wrapped Bitcoin'], ['staked-ether', 'Lido Staked Ether'], ['pax-gold', 'PAX Gold'], ['weth', 'WETH'], ['wrapped-eeth', 'Wrapped eETH'], ['a', 'Tradable Singapore Fintech SSL'], ['b', 'Spiko US T-Bills Money Market Fund'], ['c', 'Janus Henderson Anemoy AAA CLO Fund'], ['d', 'Circle USYC']]) assert.ok(isCopy({ id, name: n }), n);
+  for (const [id, n] of [['bitcoin', 'Bitcoin'], ['ethereum', 'Ethereum'], ['ethereum-classic', 'Ethereum Classic'], ['tether', 'Tether'], ['dogecoin', 'Dogecoin'], ['ondo-finance', 'Ondo'], ['usd-coin', 'USDC'], ['solana', 'Solana'], ['canton', 'Canton'], ['uniswap', 'Uniswap']]) assert.ok(!isCopy({ id, name: n }), n);
 });
 test('the most traded token sets the share price', () => {
   const p = sharePrices([{ symbol: 'aaplx', name: 'Apple xStock', current_price: 200, total_volume: 9 }, { symbol: 'aaplon', name: 'Apple (Ondo Tokenized Stock)', current_price: 201, total_volume: 3 }, { symbol: 'xx', name: 'Other', current_price: 1 }]);
