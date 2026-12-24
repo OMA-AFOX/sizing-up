@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pecking Order · Arthur Fox</title>
+<meta name="description" content="Companies, coins and gold in one ranking by size. Pick any two and see what one would cost if it were as big as the other.">
+<meta name="theme-color" content="#9f2a1c">
+<link rel="preload" href="fonts/alfa-slab.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="barn">
+  <div class="wrap">
+    <nav><a href="../">← Experiments</a></nav>
+    <h1>Pecking Order</h1>
+    <p class="lead">Companies, coins and gold, ranked by what they’re worth. Pick two and swap their sizes.</p>
+
+    <section id="compare" aria-label="Compare two" hidden>
+      <div class="slots">
+        <div><span>If</span><button id="slot-a" class="slot"></button></div>
+        <div><span>were as big as</span><button id="slot-b" class="slot"></button></div>
+      </div>
+      <p id="answer" aria-live="polite"></p>
+      <svg id="eggs" viewBox="0 0 720 244" role="img"></svg>
+      <div id="labels" aria-hidden="true"></div>
+      <p id="ratio"></p>
+      <div class="acts"><button id="swap">Swap them</button><button id="shuffle">Surprise me</button><button id="share">Share</button></div>
+    </section>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+  <p id="status" role="status">Counting the eggs…</p>
+  <section id="ranking" hidden aria-label="The ranking">
+    <div class="tools">
+      <div class="kinds" role="group" aria-label="Show">
+        <button data-kind="" aria-pressed="true">Everything</button>
+        <button data-kind="s" aria-pressed="false">Companies</button>
+        <button data-kind="c" aria-pressed="false">Coins</button>
+      </div>
+      <input id="find" type="search" placeholder="Find Apple, DOGE…" aria-label="Find a company or coin" autocomplete="off">
+    </div>
+    <ol id="list"></ol>
+    <p id="none" hidden>Nothing here by that name. Only companies and coins with a live price are listed.</p>
+    <button id="more" hidden>Show more</button>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p id="fresh"></p>
+  <p>Price data by <a href="https://www.coingecko.com?utm_source=afox&utm_medium=referral">CoinGecko</a>. Company values are estimates: the price of a token that follows the share, times the share count in the company’s latest <a href="https://www.sec.gov/search-filings">SEC filing</a>. Companies without such a token, including Saudi Aramco and Samsung, are missing.</p>
+  <p>Gold is all the gold ever mined, as estimated by the <a href="https://www.gold.org/about-gold/gold-supply/gold-mining/how-much-gold">World Gold Council</a>. For fun, not financial advice.</p>
+</footer>
+
+<dialog id="picker" aria-labelledby="picker-title">
+  <div class="picker-top"><h2 id="picker-title">Pick one</h2><button id="picker-close">Close</button></div>
+  <input id="picker-find" type="search" placeholder="Name or ticker" aria-label="Name or ticker" autocomplete="off">
+  <ul id="picker-list"></ul>
+</dialog>
+<script type="module" src="main.js"></script>
+</body>
+</html>

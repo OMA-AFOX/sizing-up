@@ -1,0 +1,141 @@
+import { id, price, ratio, swap, unit, worth } from './calc.js';
+
+const DATA = 'https://afox-market.afox-im.workers.dev/data';
+const $ = (i) => document.getElementById(i);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const EGG = 'M0-100C32-100 56-52 56-20 56 14 32 36 0 36S-56 14-56-20C-56-52-32-100 0-100Z'; // sits on y=36
+const FILL = { c: '#2f7fb8', s: '#e9c39b', m: '#f3b61f' };
+const SPOTS = { c: '#1f5f8e', s: '#a8703a', m: '#fbe08a' };
+const speckles = (k) => (k === 'm' ? `<path d="M-30-46q8-26 22-34" fill="none" stroke="${SPOTS.m}" stroke-width="9" stroke-linecap="round"/>` : [[-22, -40, 6], [14, -62, 5], [26, -18, 7], [-8, -8, 5], [-34, -8, 4], [2, -34, 3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${SPOTS[k]}"/>`).join(''));
+const egg = (k) => `<path d="${EGG}" fill="${FILL[k]}"/>${speckles(k)}`;
+const icon = (k) => `<svg viewBox="-60 -104 120 144" aria-hidden="true">${egg(k)}</svg>`;
+
+let items = [], a, b, kind = '', shown = 60, slot = 'a';
+const find = (key) => items.find((i) => id(i).toLowerCase() === key?.toLowerCase());
+
+function change(d) {
+  if (d == null) return '<span class="chg flat">–</span>';
+  const up = d >= 0;
+  return `<span class="chg ${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ${Math.abs(d).toFixed(1)}%<span hidden> today</span></span>`;
+}
+const matches = (i, q) => !q || i[1].toLowerCase().startsWith(q) || i[2].toLowerCase().includes(q);
+
+function drawList() {
+  const q = $('find').value.trim().toLowerCase();
+  const all = items.map((i, n) => [i, n + 1]).filter(([i]) => (!kind || i[0] === kind || i[0] === 'm') && matches(i, q));
+  $('list').innerHTML = all.slice(0, shown).map(([i, n]) => `<li><button class="row" data-id="${esc(id(i))}">
+    <span class="rank">${n}</span>${icon(i[0])}
+    <span><span class="name">${esc(i[2])}</span><span class="sub">${esc(i[1])}<span class="p"> · ${price(i[3])}</span></span></span>
+    <span class="price">${price(i[3])}</span><span class="worth">${worth(i[4])}${change(i[5])}</span></button></li>`).join('');
+  $('none').hidden = all.length > 0;
+  $('more').hidden = all.length <= shown;
+}
+
+function drawCompare() {
+  $('slot-a').textContent = a[2];
+  $('slot-b').textContent = b[2];
+  const s = swap(a, b);
+  const u = unit(a);
+  $('answer').innerHTML = `${esc(u[0].toUpperCase() + u.slice(1))} would cost <em>${price(s.price)}</em>, not ${price(a[3])}.`;
+  $('ratio').textContent = ratio(a, b);
+  const big = Math.max(a[4], b[4]);
+  const part = (i, x) => {
+    const k = Math.max(0.018, Math.sqrt(i[4] / big)) * 1.62; // areas are to scale, down to a speck
+    return `<g style="transform:translate(${x}px,${236 - 36 * k}px) scale(${k})">${egg(i[0])}</g>`;
+  };
+  $('eggs').innerHTML = `<path d="M20 239H700" stroke="#ffd25e" stroke-width="6" stroke-linecap="round"/>${part(a, 180)}${part(b, 540)}`;
+  $('labels').innerHTML = [a, b].map((i) => `<div><b>${esc(i[2])}</b><br>${worth(i[4])}</div>`).join('');
+  $('eggs').setAttribute('aria-label', `Two eggs drawn to scale: ${a[2]} at ${worth(a[4])} and ${b[2]} at ${worth(b[4])}`);
+  try { history.replaceState(null, '', `#${encodeURIComponent(id(a))}/${encodeURIComponent(id(b))}`); } catch { /* the page still works without a link */ }
+}
+
+function fromLink() {
+  let keys = [];
+  try { keys = decodeURIComponent(location.hash.slice(1)).split('/'); } catch { /* a mangled link */ }
+  a = find(keys[0]) || find('c-DOGE') || items[1];
+  b = find(keys[1]) || find('s-NKE') || items[0];
+  if (a === b) b = items.find((i) => i !== a);
+}
+
+function openPicker(which) {
+  slot = which;
+  $('picker-find').value = '';
+  drawPicker();
+  $('picker').showModal();
+}
+function drawPicker() {
+  const q = $('picker-find').value.trim().toLowerCase();
+  const got = items.filter((i) => matches(i, q)).slice(0, 80);
+  $('picker-list').innerHTML = got.map((i) => `<li><button class="pick" data-id="${esc(id(i))}">${icon(i[0])}<span class="name">${esc(i[2])}</span><span>${worth(i[4])}</span></button></li>`).join('') || '<li>Nothing by that name.</li>';
+}
+function choose(which, item) {
+  const other = which === 'a' ? b : a;
+  if (item === other) [a, b] = [b, a];
+  else if (which === 'a') a = item;
+  else b = item;
+  drawCompare();
+}
+
+function wire() {
+  $('slot-a').onclick = () => openPicker('a');
+  $('slot-b').onclick = () => openPicker('b');
+  $('picker-close').onclick = () => $('picker').close();
+  $('picker').onclick = (e) => { if (e.target === $('picker')) $('picker').close(); };
+  $('picker-find').oninput = drawPicker;
+  $('picker-list').onclick = (e) => {
+    const hit = e.target.closest('[data-id]');
+    if (hit) { choose(slot, find(hit.dataset.id)); $('picker').close(); }
+  };
+  $('swap').onclick = () => { [a, b] = [b, a]; drawCompare(); };
+  $('shuffle').onclick = () => {
+    const pool = items.slice(0, 160);
+    const any = () => pool[Math.floor(Math.random() * pool.length)];
+    a = any();
+    do b = any(); while (b === a);
+    drawCompare();
+  };
+  $('share').onclick = async () => {
+    const text = $('answer').textContent;
+    try {
+      if (navigator.share) await navigator.share({ title: 'Pecking Order', text: `If ${a[2]} were as big as ${b[2]}: ${text}`, url: location.href });
+      else { await navigator.clipboard.writeText(location.href); $('share').textContent = 'Link copied'; setTimeout(() => { $('share').textContent = 'Share'; }, 2000); }
+    } catch { /* closed without sharing */ }
+  };
+  $('list').onclick = (e) => {
+    const hit = e.target.closest('[data-id]');
+    if (!hit) return;
+    choose('a', find(hit.dataset.id));
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('compare').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
+    $('slot-a').focus({ preventScroll: true });
+  };
+  document.querySelector('.kinds').onclick = (e) => {
+    const hit = e.target.closest('button');
+    if (!hit) return;
+    kind = hit.dataset.kind; shown = 60;
+    for (const x of document.querySelectorAll('.kinds button')) x.setAttribute('aria-pressed', x === hit);
+    drawList();
+  };
+  $('find').oninput = () => { shown = 60; drawList(); };
+  $('more').onclick = () => { shown += 100; drawList(); };
+  addEventListener('hashchange', () => { fromLink(); drawCompare(); });
+}
+
+function ago(at) {
+  const m = Math.round((Date.now() - at) / 60e3);
+  return m < 2 ? 'just now' : m < 90 ? `${m} minutes ago` : m < 2880 ? `${Math.round(m / 60)} hours ago` : `${Math.round(m / 1440)} days ago`;
+}
+
+try {
+  const r = await fetch(DATA);
+  if (!r.ok) throw new Error(r.status);
+  const d = await r.json();
+  items = d.items.filter((i) => i[3] > 0 && i[4] > 0);
+  if (items.length < 2) throw new Error('empty');
+  fromLink(); wire(); drawCompare(); drawList();
+  $('fresh').textContent = [d.coins && `Coins and gold updated ${ago(d.coins)}`, d.companies && `companies ${ago(d.companies)}`].filter(Boolean).join(', ') + '.';
+  $('compare').hidden = $('ranking').hidden = false;
+  $('status').hidden = true;
+} catch {
+  $('status').innerHTML = 'The prices didn’t load. <a href="">Try again</a>';
+}
