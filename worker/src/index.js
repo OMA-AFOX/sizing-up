@@ -7,7 +7,10 @@ const SEC = 'https://data.sec.gov/api/xbrl/companyconcept/CIK';
 const OZ_PER_TONNE = 32150.7466;
 // World Gold Council, all gold ever mined, end of Q3 2026
 const GOLD_TONNES = 224200;
+// Every holding of a fund that owns most of the world's big companies, with its closing price in dollars. Published each trading day.
+const HOLDINGS = 'https://www.ishares.com/us/products/239600/ishares-msci-acwi-etf/latest-holdings.csv';
 const WORLD = 'https://raw.githubusercontent.com/OMA-AFOX/pecking-order/main/world.json';
+const AGENT = 'afox-market/1.0 (https://afox.im)';
 const DAY = 86400e3;
 // The list of share tokens is long, so read one page of it at a time, busiest first
 const STOCK_PAGES = 6;
@@ -53,28 +56,31 @@ export function valueCompany(price, shares, adr, before) {
 
 /** world.json, with the counts worked out. See the note at the top of that file. */
 export function world(state) {
-  const w = state.world || {}, priced = ([t, name, worth, price, hl]) => ({ t, name, count: (worth / price) * 1e9, price, hl });
+  const w = state.world || {}, priced = ([t, name, worth, price, hl, close, base]) => ({ t, name, count: (worth / price) * 1e9, price, hl, close, base });
   return {
-    checked: w.checked, companies: (w.companies || []).map(priced), metals: (w.metals || []).map(priced),
+    companies: (w.companies || []).map(priced), metals: (w.metals || []).map(priced),
     funds: (w.funds || []).map(([t, name, worth, hl]) => ({ t, name, worth: worth * 1e9, hl })),
   };
 }
 
-/** A live price for something in world.json: trade.xyz first, then a token that follows it. None if it's far from the checked one, which means a split or another currency. */
+/** A live price for something in world.json: trade.xyz first, then the last
+ *  close from the holdings file, then a token that follows it. None if it's far from the checked one, which means a split or another currency. */
 export function livePrice(state, x, now) {
-  for (const l of [state.xyz?.[x.hl], state.tokens?.[x.t]]) {
-    if (!l || now - l.at > 2 * DAY) continue;
+  const c = state.closes?.[x.close], base = x.base || state.refs?.[x.close]?.p;
+  const close = c && base ? { p: (x.price * c.p) / base, d: c.d, w: c.w, at: c.at, daily: true } : null;
+  for (const l of [state.xyz?.[x.hl], close, state.tokens?.[x.t]]) {
+    if (!l || now - l.at > (l.daily ? 8 : 2) * DAY) continue;
     if (!x.price || (l.p < x.price * 1.6 && l.p > x.price / 1.6)) return l;
   }
   return null;
 }
 
-/** Each item: kind, ticker, name, price, worth, change over a day, over a week, picture, and the date if checked by hand */
+/** Each item: kind, ticker, name, price, worth, change over a day, over a week, picture */
 export function build(state, now) {
   const items = [], seen = new Set(), all = world(state);
-  const add = (kind, t, name, price, worth, day, week, pic, dated) => {
+  const add = (kind, t, name, price, worth, day, week, pic) => {
     seen.add(t);
-    items.push([kind, t, name, round(price), round(worth), round(day), round(week), pic || null, ...(dated ? [dated] : [])]);
+    items.push([kind, t, name, round(price), round(worth), round(day), round(week), pic || null]);
   };
   for (const c of state.coins?.rows || []) items.push(['c', c.s, c.n, c.p, c.m, c.d, c.w ?? null, c.i ?? null]);
   for (const [t, name] of COMPANIES) {
@@ -83,16 +89,16 @@ export function build(state, now) {
   }
   for (const x of all.companies) {
     if (seen.has(x.t)) continue;
-    const l = livePrice(state, x, now), p = l?.p ?? x.price;
-    add('s', x.t, x.name, p, p * x.count, l?.d, l?.w, state.tokens?.[x.t]?.pic, l ? null : all.checked);
+    const l = livePrice(state, x, now);
+    if (l) add('s', x.t, x.name, l.p, l.p * x.count, l.d, l.w, state.tokens?.[x.t]?.pic);
   }
   for (const x of all.funds) {
     const l = livePrice(state, x, now), ref = state.refs?.[x.t];
     if (l && ref) add('e', x.t, x.name, l.p, (x.worth * l.p) / ref.p, l.d, l.w, state.tokens?.[x.t]?.pic);
   }
   for (const x of all.metals) {
-    const l = livePrice(state, x, now), p = l?.p ?? x.price;
-    add('m', x.t, x.name, p, p * x.count, l?.d, l?.w, null, l ? null : all.checked);
+    const l = livePrice(state, x, now);
+    if (l) add('m', x.t, x.name, l.p, l.p * x.count, l.d, l.w);
   }
   if (state.gold) add('m', 'GOLD', 'Gold', state.gold.p, state.gold.p * OZ_PER_TONNE * GOLD_TONNES, state.gold.d, state.gold.w);
   items.sort((a, b) => b[4] - a[4]);
@@ -110,7 +116,7 @@ export function setRefs(state, now) {
 }
 
 async function getJson(url, headers = {}, init = {}) {
-  const r = await fetch(url, { ...init, headers: { 'User-Agent': 'afox-market/1.0 (https://afox.im)', Accept: 'application/json', ...headers } });
+  const r = await fetch(url, { ...init, headers: { 'User-Agent': AGENT, Accept: 'application/json', ...headers } });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`${new URL(url).host} said ${r.status}`);
   return r.json();
@@ -186,6 +192,33 @@ export function readXyz(state, meta, live, now) {
   });
 }
 
+/** Reads the holdings file. Keeps a price per day for the ones we list, for the change over a day and a week. */
+export function readHoldings(state, csv) {
+  const day = Date.parse((/Fund Holdings as of,"([^"]+)"/.exec(csv.slice(0, 2000))?.[1] || '') + ' UTC');
+  if (!day) throw new Error('Holdings file looks wrong');
+  const wanted = new Map(world(state).companies.map((x) => [x.close, null])), tickers = new Set([...wanted.keys()].map((k) => k?.split('|')[0]));
+  for (const line of csv.split('\n')) {
+    const t = line.slice(1, line.indexOf('"', 1));
+    if (!tickers.has(t)) continue;
+    // Ticker, name, sector, class, value, weight, notional, quantity, price, location
+    const f = line.trim().slice(1, -1).split('","');
+    const k = `${t}|${f[9]}`, p = +(f[8] || '').replaceAll(',', '');
+    if (wanted.has(k) && f[3] === 'Equity' && p > 0) wanted.set(k, p);
+  }
+  const d = day / DAY;
+  state.closes ||= {}; state.refs ||= {};
+  let found = 0;
+  for (const [k, p] of wanted) {
+    if (!p) continue;
+    found++;
+    state.refs[k] ||= { p };
+    const days = (state.closes[k]?.days || []).filter(([x]) => x < d && x > d - 9);
+    const last = days.at(-1), week = days.findLast(([x]) => x <= d - 7);
+    state.closes[k] = { p, d: last ? (p / last[1] - 1) * 100 : null, w: week ? (p / week[1] - 1) * 100 : null, at: day, days: [...days, [d, p]] };
+  }
+  if (found < 50) throw new Error(`Only ${found} companies in the holdings file`);
+}
+
 /** Share counts move slowly, so check a few companies at a time, those never checked first */
 async function fetchShares(state, now, count) {
   state.shares ||= {};
@@ -219,12 +252,19 @@ export async function tick(env, now) {
     if (job === 0) await fetchCoins(state, env, now);
     else if (job === 1) await fetchStocks(state, env, now);
     else {
-      if (now - (state.worldAt || 0) > DAY / 4) {
+      if (now - (state.worldAt || 0) > DAY / 4) { // a turn of its own four times a day, as the file is big
+        state.worldAt = now;
         const w = await getJson(WORLD).catch(() => null);
-        if (w?.companies?.length && w.checked) { state.world = w; state.worldAt = now; }
+        if (w?.companies?.length) state.world = w;
+        try {
+          const r = await fetch(HOLDINGS, { headers: { 'User-Agent': AGENT } });
+          if (!r.ok) throw new Error(`iShares said ${r.status}`);
+          readHoldings(state, await r.text());
+        } catch (e) { await env.DATA.put('error', `${new Date(now).toISOString()} holdings: ${e}`); }
+      } else {
+        await fetchXyz(state, now).catch((e) => env.DATA.put('error', `${new Date(now).toISOString()} trade.xyz: ${e}`));
+        await fetchShares(state, now, 6);
       }
-      await fetchXyz(state, now).catch((e) => env.DATA.put('error', `${new Date(now).toISOString()} trade.xyz: ${e}`));
-      await fetchShares(state, now, 6);
     }
     setRefs(state, now);
   } catch (e) {
