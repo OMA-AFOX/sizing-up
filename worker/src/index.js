@@ -60,11 +60,11 @@ export function world(state) {
   };
 }
 
-/** A live price for something in world.json: trade.xyz first, then a token that follows it. None if it's far from the checked one. */
+/** A live price for something in world.json: trade.xyz first, then a token that follows it. None if it's far from the checked one, which means a split or another currency. */
 export function livePrice(state, x, now) {
   for (const l of [state.xyz?.[x.hl], state.tokens?.[x.t]]) {
     if (!l || now - l.at > 2 * DAY) continue;
-    if (!x.price || (l.p < x.price * 2.5 && l.p > x.price / 2.5)) return l;
+    if (!x.price || (l.p < x.price * 1.6 && l.p > x.price / 1.6)) return l;
   }
   return null;
 }
@@ -129,8 +129,9 @@ async function fetchCoins(state, env, now) {
 }
 
 async function fetchStocks(state, env, now) {
-  const page = (Math.floor(now / 60e3 / (env.PACE || 5) / 3) % STOCK_PAGES) + 1;
-  const tokens = await getJson(`${GECKO}&category=tokenized-stock&order=volume_desc&per_page=250&page=${page}`, key(env));
+  const page = (Math.floor(now / 60e3 / (env.PACE || 5) / 3) % (STOCK_PAGES + 1)) + 1;
+  const list = page > STOCK_PAGES ? 'tokenized-exchange-traded-funds-etfs' : 'tokenized-stock'; // the last turn is for funds
+  const tokens = await getJson(`${GECKO}&category=${list}&order=volume_desc&per_page=250&page=${page > STOCK_PAGES ? 1 : page}`, key(env));
   if (!Array.isArray(tokens)) throw new Error('Stock list looks wrong');
   const prices = sharePrices(tokens);
   priceCompanies(state, prices, page, now);

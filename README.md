@@ -8,7 +8,7 @@ No build step: serve this folder with `python3 -m http.server`. `npm test` check
 
 ## Where the numbers come from
 
-`worker/` is a small Cloudflare Worker, `afox-market`. Every 5 minutes it does one job in turn: coins and gold, share prices (one of six pages each time, so each company updates about every 90 minutes), then trade.xyz prices and SEC share counts. It saves one copy, and visitors only read that, so more visitors never means more API calls.
+`worker/` is a small Cloudflare Worker, `afox-market`. Every 5 minutes it does one job in turn: coins and gold, share prices (one of six pages of companies or one of funds each time, so each updates about every 105 minutes), then trade.xyz prices and SEC share counts. It saves one copy, and visitors only read that, so more visitors never means more API calls.
 
 - **Coins and gold:** CoinGecko's top 250, without wrapped or staked copies. Gold's price comes from the PAXG token, times the World Gold Council's estimate of all gold ever mined.
 - **US companies:** the price of a token that follows the share (xStocks or Ondo, also from CoinGecko) times the share count in the latest SEC filing. A company with no token, or no recent count, is left out.
