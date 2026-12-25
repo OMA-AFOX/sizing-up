@@ -86,6 +86,9 @@ export function build(state, now) {
   for (const [t, name] of COMPANIES) {
     const v = state.companies?.[t];
     if (v && now - v.at < 2 * DAY && v.cap > 1e8 && v.cap < 2e13) add('s', t, name, v.price, v.cap, v.held ? null : v.change, v.held ? null : v.week, v.pic);
+    // No token for it? The last close will do
+    const c = state.closes?.[`${t}|United States`], s = state.shares?.[t], n = (s?.next || s)?.n;
+    if (!seen.has(t) && c && n && now - c.at < 8 * DAY) add('s', t, name, c.p, c.p * n, c.d, c.w);
   }
   for (const x of all.companies) {
     if (seen.has(x.t)) continue;
@@ -196,7 +199,7 @@ export function readXyz(state, meta, live, now) {
 export function readHoldings(state, csv) {
   const day = Date.parse((/Fund Holdings as of,"([^"]+)"/.exec(csv.slice(0, 2000))?.[1] || '') + ' UTC');
   if (!day) throw new Error('Holdings file looks wrong');
-  const wanted = new Map(world(state).companies.map((x) => [x.close, null])), tickers = new Set([...wanted.keys()].map((k) => k?.split('|')[0]));
+  const wanted = new Map([...world(state).companies.map((x) => x.close), ...COMPANIES.map(([t]) => `${t}|United States`)].map((k) => [k, null])), tickers = new Set([...wanted.keys()].map((k) => k?.split('|')[0]));
   for (const line of csv.split('\n')) {
     const t = line.slice(1, line.indexOf('"', 1));
     if (!tickers.has(t)) continue;

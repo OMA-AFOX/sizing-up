@@ -16,8 +16,7 @@ const logo = (i) => (i[7] ? `<img src="https://coin-images.coingecko.com/coins/i
 let items = [], a, b, kind = '', sort = 4, shown = 100, slot = 'a';
 const find = (key) => items.find((i) => id(i).toLowerCase() === key?.toLowerCase());
 
-function change(d, dated) {
-  if (dated) return `<span class="chg flat">${new Date(dated).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</span>`;
+function change(d) {
   if (d == null) return '<span class="chg flat">–</span>';
   const flat = Math.abs(d) < 0.05;
   return `<span class="chg ${flat ? 'flat' : d > 0 ? 'up' : 'down'}">${flat ? '' : d > 0 ? '▲ ' : '▼ '}${Math.abs(d).toFixed(1)}%</span>`;
@@ -31,7 +30,7 @@ function drawList() {
   $('list').innerHTML = all.slice(0, shown).map(([i, n]) => `<li><button class="row" data-id="${esc(id(i))}">
     <span class="rank">${n}</span>${logo(i)}
     <span><span class="name">${esc(i[2])}</span><span class="sub">${esc(i[1])}<span class="p"> · ${price(i[3])}</span></span></span>
-    <span class="price">${price(i[3])}</span><span class="day">${change(i[5], i[8])}</span><span class="week">${change(i[6])}</span><span class="worth">${worth(i[4])}${change(i[5], i[8])}</span></button></li>`).join('');
+    <span class="price">${price(i[3])}</span><span class="day">${change(i[5])}</span><span class="week">${change(i[6])}</span><span class="worth">${worth(i[4])}${change(i[5])}</span></button></li>`).join('');
   $('none').hidden = all.length > 0;
   $('more').hidden = all.length <= shown;
 }

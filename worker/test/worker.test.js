@@ -84,6 +84,7 @@ const round6 = (n) => +n.toPrecision(6);
 test('the hand-checked list is tidy', () => {
   const all = [...WORLD.companies, ...WORLD.funds, ...WORLD.metals];
   assert.equal(new Set(all.map((x) => x[0])).size, all.length);
+  assert.equal(new Set(WORLD.companies.map((x) => x[5])).size, WORLD.companies.length);
   for (const x of [...WORLD.companies, ...WORLD.metals]) assert.ok(x[2] > 50 && x[3] > 0 && x[2] / x[3] < 500, x[0]);
 });
 test('a week of trade.xyz prices gives the change over seven days', () => {
