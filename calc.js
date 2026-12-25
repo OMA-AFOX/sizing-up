@@ -1,5 +1,5 @@
 // The sums and wording, kept apart from the page so they can be tested.
-// An item is [kind, ticker, name, price, worth, change today]; kind is c (coin), s (share) or m (metal).
+// An item is [kind, ticker, name, price, worth, change today]; kind is c (coin), s (company), e (fund) or m (metal).
 export const id = (i) => `${i[0]}-${i[1]}`;
 
 export function worth(n) {
@@ -22,7 +22,7 @@ export function times(n) {
   return String(+n.toFixed(n >= 2 ? 1 : 2));
 }
 
-export const unit = (i) => (i[0] === 'c' ? `one ${i[1]}` : i[0] === 's' ? `one ${i[2]} share` : 'an ounce of gold');
+export const unit = (i) => (i[0] === 'c' ? `one ${i[1]}` : i[0] === 'm' ? `an ounce of ${i[2].toLowerCase()}` : `one ${i[0] === 'e' ? i[1] : i[2]} share`);
 
 /** What one of A would cost if A were worth as much as B */
 export function swap(a, b) {

@@ -2,11 +2,12 @@
 // so the number of visitors never changes the number of API calls. See README.md for the sums.
 import { COMPANIES } from './companies.js';
 
-const GECKO = 'https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd';
+const GECKO = 'https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&price_change_percentage=7d';
 const SEC = 'https://data.sec.gov/api/xbrl/companyconcept/CIK';
 const OZ_PER_TONNE = 32150.7466;
 // World Gold Council, all gold ever mined, end of Q3 2026
 const GOLD_TONNES = 224200;
+const WORLD = 'https://raw.githubusercontent.com/OMA-AFOX/pecking-order/main/world.json';
 const DAY = 86400e3;
 // The list of share tokens is long, so read one page of it at a time, busiest first
 const STOCK_PAGES = 6;
@@ -16,6 +17,8 @@ const COPY = /wrapped|staked|bridged|\bpeg(ged)?\b|xstock|tokenized|\bgold\b|tre
 const COPY_IDS = new Set(['pax-gold', 'tether-gold', 'coinbase-wrapped-btc', 'lombard-staked-btc', 'blackrock-usd-institutional-digital-liquidity-fund', 'figure-heloc', 'susds', 'ethena-staked-usde', 'jito-staked-sol', 'weth']);
 export const isCopy = (c) => COPY_IDS.has(c.id) || (c.id !== 'ethereum' && COPY.test(c.name));
 
+// Pictures all live in one folder, so only the end of the address is kept
+const picture = (url) => /\/coins\/images\/([^?]+)/.exec(url || '')?.[1].replace('/large/', '/small/') || null;
 const round = (n) => (n == null || !Number.isFinite(n) ? null : +n.toPrecision(6));
 
 /** Tokens that follow a share price, such as AAPLX or AAPLON, by share ticker. The most traded one wins. */
@@ -25,7 +28,7 @@ export function sharePrices(tokens) {
     const m = /^([A-Z.]+?)(X|ON)$/.exec((t.symbol || '').toUpperCase());
     if (!m || !/xstock|ondo/i.test(t.name) || !(t.current_price > 0)) continue;
     const volume = t.total_volume || 0;
-    if (!best[m[1]] || volume > best[m[1]].volume) best[m[1]] = { price: t.current_price, change: t.price_change_percentage_24h ?? null, volume, ondo: m[2] === 'ON' };
+    if (!best[m[1]] || volume > best[m[1]].volume) best[m[1]] = { price: t.current_price, change: t.price_change_percentage_24h ?? null, week: t.price_change_percentage_7d_in_currency ?? null, pic: picture(t.image), volume, ondo: m[2] === 'ON' };
   }
   return best;
 }
@@ -48,20 +51,66 @@ export function valueCompany(price, shares, adr, before) {
   return { price, cap: (price * shares.n) / adr, end: shares.end };
 }
 
+/** world.json, with the counts worked out. See the note at the top of that file. */
+export function world(state) {
+  const w = state.world || {}, priced = ([t, name, worth, price, hl]) => ({ t, name, count: (worth / price) * 1e9, price, hl });
+  return {
+    checked: w.checked, companies: (w.companies || []).map(priced), metals: (w.metals || []).map(priced),
+    funds: (w.funds || []).map(([t, name, worth, hl]) => ({ t, name, worth: worth * 1e9, hl })),
+  };
+}
+
+/** A live price for something in world.json: trade.xyz first, then a token that follows it. None if it's far from the checked one. */
+export function livePrice(state, x, now) {
+  for (const l of [state.xyz?.[x.hl], state.tokens?.[x.t]]) {
+    if (!l || now - l.at > 2 * DAY) continue;
+    if (!x.price || (l.p < x.price * 2.5 && l.p > x.price / 2.5)) return l;
+  }
+  return null;
+}
+
+/** Each item: kind, ticker, name, price, worth, change over a day, over a week, picture, and the date if checked by hand */
 export function build(state, now) {
-  const items = [];
-  for (const c of state.coins?.rows || []) items.push(['c', c.s, c.n, c.p, c.m, c.d]);
+  const items = [], seen = new Set(), all = world(state);
+  const add = (kind, t, name, price, worth, day, week, pic, dated) => {
+    seen.add(t);
+    items.push([kind, t, name, round(price), round(worth), round(day), round(week), pic || null, ...(dated ? [dated] : [])]);
+  };
+  for (const c of state.coins?.rows || []) items.push(['c', c.s, c.n, c.p, c.m, c.d, c.w ?? null, c.i ?? null]);
   for (const [t, name] of COMPANIES) {
     const v = state.companies?.[t];
-    if (v && now - v.at < 2 * DAY && v.cap > 1e8 && v.cap < 2e13) items.push(['s', t, name, round(v.price), round(v.cap), v.held ? null : round(v.change)]);
+    if (v && now - v.at < 2 * DAY && v.cap > 1e8 && v.cap < 2e13) add('s', t, name, v.price, v.cap, v.held ? null : v.change, v.held ? null : v.week, v.pic);
   }
-  if (state.gold) items.push(['m', 'GOLD', 'Gold', round(state.gold.p), round(state.gold.p * OZ_PER_TONNE * GOLD_TONNES), round(state.gold.d)]);
+  for (const x of all.companies) {
+    if (seen.has(x.t)) continue;
+    const l = livePrice(state, x, now), p = l?.p ?? x.price;
+    add('s', x.t, x.name, p, p * x.count, l?.d, l?.w, state.tokens?.[x.t]?.pic, l ? null : all.checked);
+  }
+  for (const x of all.funds) {
+    const l = livePrice(state, x, now), ref = state.refs?.[x.t];
+    if (l && ref) add('e', x.t, x.name, l.p, (x.worth * l.p) / ref.p, l.d, l.w, state.tokens?.[x.t]?.pic);
+  }
+  for (const x of all.metals) {
+    const l = livePrice(state, x, now), p = l?.p ?? x.price;
+    add('m', x.t, x.name, p, p * x.count, l?.d, l?.w, null, l ? null : all.checked);
+  }
+  if (state.gold) add('m', 'GOLD', 'Gold', state.gold.p, state.gold.p * OZ_PER_TONNE * GOLD_TONNES, state.gold.d, state.gold.w);
   items.sort((a, b) => b[4] - a[4]);
   return { built: now, coins: state.coins?.at || null, companies: state.stocksAt || null, items };
 }
 
-async function getJson(url, headers = {}) {
-  const r = await fetch(url, { headers: { 'User-Agent': 'afox-market/1.0 (https://afox.im)', Accept: 'application/json', ...headers } });
+/** A fund's checked size belongs to the price on that day, so remember the first price seen for it */
+export function setRefs(state, now) {
+  state.refs ||= {};
+  for (const x of world(state).funds) {
+    if (state.refs[x.t]?.worth === x.worth) continue;
+    const l = livePrice(state, x, now);
+    if (l) state.refs[x.t] = { p: l.p, worth: x.worth };
+  }
+}
+
+async function getJson(url, headers = {}, init = {}) {
+  const r = await fetch(url, { ...init, headers: { 'User-Agent': 'afox-market/1.0 (https://afox.im)', Accept: 'application/json', ...headers } });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`${new URL(url).host} said ${r.status}`);
   return r.json();
@@ -71,11 +120,11 @@ async function fetchCoins(state, env, now) {
   const all = await getJson(`${GECKO}&order=market_cap_desc&per_page=250&page=1`, key(env));
   if (!Array.isArray(all) || all.length < 100) throw new Error('Coin list looks wrong');
   const gold = all.find((c) => c.id === 'pax-gold') || all.find((c) => c.id === 'tether-gold');
-  if (gold?.current_price > 0) state.gold = { p: gold.current_price, d: gold.price_change_percentage_24h };
+  if (gold?.current_price > 0) state.gold = { p: gold.current_price, d: gold.price_change_percentage_24h, w: gold.price_change_percentage_7d_in_currency };
   state.coins = {
     at: now,
     rows: all.filter((c) => c.market_cap > 0 && c.current_price > 0 && !isCopy(c))
-      .map((c) => ({ s: c.symbol.toUpperCase(), n: c.name, p: round(c.current_price), m: round(c.market_cap), d: round(c.price_change_percentage_24h) })),
+      .map((c) => ({ s: c.symbol.toUpperCase(), n: c.name, p: round(c.current_price), m: round(c.market_cap), d: round(c.price_change_percentage_24h), w: round(c.price_change_percentage_7d_in_currency), i: picture(c.image) })),
   };
 }
 
@@ -83,7 +132,14 @@ async function fetchStocks(state, env, now) {
   const page = (Math.floor(now / 60e3 / (env.PACE || 5) / 3) % STOCK_PAGES) + 1;
   const tokens = await getJson(`${GECKO}&category=tokenized-stock&order=volume_desc&per_page=250&page=${page}`, key(env));
   if (!Array.isArray(tokens)) throw new Error('Stock list looks wrong');
-  priceCompanies(state, sharePrices(tokens), page, now);
+  const prices = sharePrices(tokens);
+  priceCompanies(state, prices, page, now);
+  state.tokens ||= {};
+  const listed = world(state);
+  for (const { t } of [...listed.companies, ...listed.funds]) {
+    const p = prices[t], old = state.tokens[t];
+    if (p && !(old?.page < page && now - old.at < DAY / 4)) state.tokens[t] = { p: p.price, d: p.change, w: p.week, pic: p.pic, page, at: now };
+  }
   state.stocksAt = now;
 }
 
@@ -98,7 +154,7 @@ export function priceCompanies(state, prices, page, now) {
       Object.assign(shares, shares.next, { next: undefined });
       v = valueCompany(p.price / (p.ondo ? split : 1), shares, adr);
     }
-    state.companies[t] = { ...v, change: p.change, page, at: now };
+    state.companies[t] = { ...v, change: p.change, week: p.week, pic: p.pic, page, at: now };
   }
 }
 
@@ -106,6 +162,27 @@ export function priceCompanies(state, prices, page, now) {
 export function nextShares(had, found) {
   const jump = had?.n && found ? found.n / had.n : 1;
   return jump > 1.8 || jump < 0.55 ? { ...had, next: found } : { ...had, ...found };
+}
+
+/** Prices from trade.xyz on Hyperliquid: Samsung, SK Hynix, silver and others that trade nowhere else we can read */
+async function fetchXyz(state, now) {
+  const [meta, live] = await getJson('https://api.hyperliquid.xyz/info', { 'Content-Type': 'application/json' }, { method: 'POST', body: '{"type":"metaAndAssetCtxs","dex":"xyz"}' });
+  readXyz(state, meta, live, now);
+}
+
+export function readXyz(state, meta, live, now) {
+  const { companies, funds, metals } = world(state);
+  const wanted = new Set([...companies, ...funds, ...metals].map((x) => x.hl).filter(Boolean));
+  const today = Math.floor(now / DAY);
+  state.xyz ||= {};
+  meta.universe.forEach(({ name, isDelisted }, i) => {
+    const t = name.replace('xyz:', ''), p = +(live[i]?.oraclePx || live[i]?.markPx), before = +live[i]?.prevDayPx;
+    if (!wanted.has(t) || isDelisted || !(p > 0)) return;
+    // One price a day is kept, to work out the change over a week
+    const days = (state.xyz[t]?.days || []).filter(([d]) => d > today - 8 && d < today);
+    const old = days.find(([d]) => d <= today - 7);
+    state.xyz[t] = { p, d: before > 0 ? (p / before - 1) * 100 : null, w: old ? (p / old[1] - 1) * 100 : null, at: now, days: [...days, [today, state.xyz[t]?.days?.find(([d]) => d === today)?.[1] ?? p]] };
+  });
 }
 
 /** Share counts move slowly, so check a few companies at a time, those never checked first */
@@ -140,13 +217,21 @@ export async function tick(env, now) {
   try {
     if (job === 0) await fetchCoins(state, env, now);
     else if (job === 1) await fetchStocks(state, env, now);
-    else await fetchShares(state, now, 12);
+    else {
+      if (now - (state.worldAt || 0) > DAY / 4) {
+        const w = await getJson(WORLD).catch(() => null);
+        if (w?.companies?.length && w.checked) { state.world = w; state.worldAt = now; }
+      }
+      await fetchXyz(state, now).catch((e) => env.DATA.put('error', `${new Date(now).toISOString()} trade.xyz: ${e}`));
+      await fetchShares(state, now, 6);
+    }
+    setRefs(state, now);
   } catch (e) {
     await env.DATA.put('error', `${new Date(now).toISOString()} job ${job}: ${e}`); // the last good copy stays up
     return;
   }
   await env.DATA.put('state', JSON.stringify(state));
-  if (job !== 2) await env.DATA.put('out', JSON.stringify(build(state, now)));
+  await env.DATA.put('out', JSON.stringify(build(state, now)));
 }
 
 export default {

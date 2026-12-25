@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pecking Order · Arthur Fox</title>
-<meta name="description" content="Companies, coins and gold in one ranking by size. Pick any two and see what one would cost if it were as big as the other.">
+<meta name="description" content="The world’s biggest companies, coins, funds and metals in one ranking. Pick any two and see what one would cost if it were as big as the other.">
 <meta name="theme-color" content="#9f2a1c">
 <link rel="preload" href="fonts/alfa-slab.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -14,9 +14,43 @@
   <div class="wrap">
     <nav><a href="../">← Experiments</a></nav>
     <h1>Pecking Order</h1>
-    <p class="lead">Companies, coins and gold, ranked by what they’re worth. Pick two and swap their sizes.</p>
+    <p class="lead">The world’s biggest companies, coins, funds and metals, ranked by what they’re worth.</p>
+    <dl id="totals"></dl>
+    <div class="views" role="group" aria-label="View" id="views" hidden>
+      <button data-view="ranking" aria-pressed="true">Ranking</button>
+      <button data-view="compare" aria-pressed="false">Compare two</button>
+    </div>
+  </div>
+</header>
 
-    <section id="compare" aria-label="Compare two" hidden>
+<main id="main">
+  <p id="status" class="wrap" role="status">Counting the eggs…</p>
+
+  <section id="ranking" class="wrap" hidden aria-label="The ranking">
+    <div class="tools">
+      <div class="kinds" role="group" aria-label="Show">
+        <button data-kind="" aria-pressed="true">All</button>
+        <button data-kind="s" aria-pressed="false">Companies</button>
+        <button data-kind="c" aria-pressed="false">Coins</button>
+        <button data-kind="e" aria-pressed="false">Funds</button>
+        <button data-kind="m" aria-pressed="false">Metals</button>
+      </div>
+      <input id="find" type="search" placeholder="Find Samsung, DOGE…" aria-label="Find anything in the ranking" autocomplete="off">
+    </div>
+    <div class="head" id="head" role="group" aria-label="Sort by">
+      <span class="rank">#</span><span></span><span>Name</span>
+      <button data-sort="3" class="price">Price</button>
+      <button data-sort="5" class="day">24 hours</button>
+      <button data-sort="6" class="week">7 days</button>
+      <button data-sort="4" class="worth" aria-pressed="true">Worth</button>
+    </div>
+    <ol id="list"></ol>
+    <p id="none" hidden>Nothing here by that name.</p>
+    <button id="more" hidden>Show more</button>
+  </section>
+
+  <section id="compare" class="barn" aria-label="Compare two" hidden>
+    <div class="wrap">
       <div class="slots">
         <div><span>If</span><button id="slot-a" class="slot"></button></div>
         <div><span>were as big as</span><button id="slot-b" class="slot"></button></div>
@@ -26,31 +60,14 @@
       <div id="labels" aria-hidden="true"></div>
       <p id="ratio"></p>
       <div class="acts"><button id="swap">Swap them</button><button id="shuffle">Surprise me</button><button id="share">Share</button></div>
-    </section>
-  </div>
-</header>
-
-<main class="wrap" id="main">
-  <p id="status" role="status">Counting the eggs…</p>
-  <section id="ranking" hidden aria-label="The ranking">
-    <div class="tools">
-      <div class="kinds" role="group" aria-label="Show">
-        <button data-kind="" aria-pressed="true">Everything</button>
-        <button data-kind="s" aria-pressed="false">Companies</button>
-        <button data-kind="c" aria-pressed="false">Coins</button>
-      </div>
-      <input id="find" type="search" placeholder="Find Apple, DOGE…" aria-label="Find a company or coin" autocomplete="off">
     </div>
-    <ol id="list"></ol>
-    <p id="none" hidden>Nothing here by that name. Only companies and coins with a live price are listed.</p>
-    <button id="more" hidden>Show more</button>
   </section>
 </main>
 
 <footer class="wrap">
   <p id="fresh"></p>
-  <p>Price data by <a href="https://www.coingecko.com?utm_source=afox&utm_medium=referral">CoinGecko</a>. Company values are estimates: the price of a token that follows the share, times the share count in the company’s latest <a href="https://www.sec.gov/search-filings">SEC filing</a>. Companies without such a token, including Saudi Aramco and Samsung, are missing.</p>
-  <p>Gold is all the gold ever mined, as estimated by the <a href="https://www.gold.org/about-gold/gold-supply/gold-mining/how-much-gold">World Gold Council</a>. For fun, not financial advice.</p>
+  <p>Prices by <a href="https://www.coingecko.com?utm_source=afox&utm_medium=referral">CoinGecko</a> and <a href="https://trade.xyz">trade.xyz</a>. Values are estimates. For companies, that’s the price of a token or contract that follows the share, times the number of shares in <a href="https://www.sec.gov/search-filings">SEC filings</a> or checked by hand. A date in place of today’s change means the price was checked by hand that day.</p>
+  <p>Metals are all the metal ever mined, using the <a href="https://www.gold.org/about-gold/gold-supply/gold-mining/how-much-gold">World Gold Council</a>’s figure for gold and rougher estimates for the rest. Funds own shares in the companies above them, so don’t add the two together. For fun, not financial advice.</p>
 </footer>
 
 <dialog id="picker" aria-labelledby="picker-title">

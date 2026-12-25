@@ -1,7 +1,9 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import worker, { tick, isCopy, sharePrices, latestShares, valueCompany, nextShares, priceCompanies } from '../src/index.js';
+import worker, { tick, isCopy, sharePrices, latestShares, valueCompany, nextShares, priceCompanies, livePrice, readXyz, build, setRefs } from '../src/index.js';
 
+const WORLD = JSON.parse(readFileSync(new URL('../../world.json', import.meta.url)));
 const NOW = Math.floor(Date.parse('2026-12-24T00:00:00Z') / 900e3) * 900e3; // job 0
 const coin = (id, symbol, name, p, m) => ({ id, symbol, name, current_price: p, market_cap: m, price_change_percentage_24h: 1.5, total_volume: 5 });
 
@@ -33,6 +35,8 @@ test('a full round, then an outage keeps the last good copy', async () => {
   globalThis.fetch = async (url) => {
     calls.push(url);
     if (down) return new Response('busy', { status: 429 });
+    if (url.includes('githubusercontent')) return Response.json(WORLD);
+    if (url.includes('hyperliquid')) return Response.json([{ universe: [{ name: 'xyz:SMSN' }, { name: 'xyz:SILVER' }] }, [{ oraclePx: '140', prevDayPx: '133.33' }, { oraclePx: '43', prevDayPx: '43' }]]);
     if (url.includes('sec.gov')) return url.includes('/dei/') && !url.includes('0001326801') ? Response.json({ units: { shares: [{ end: '2026-10-20', filed: '2026-10-30', val: 1e10 }] } }) : url.includes('us-gaap') ? Response.json({ units: { shares: [{ end: '2026-09-30', filed: '2026-10-30', val: 2.5e9 }] } }) : new Response('', { status: 404 });
     if (url.includes('category')) return Response.json([{ symbol: 'nvdax', name: 'NVIDIA xStock', current_price: 180, total_volume: 1 }, { symbol: 'metax', name: 'Meta xStock', current_price: 600, total_volume: 1 }]);
     return Response.json([coin('bitcoin', 'btc', 'Bitcoin', 90000, 1.8e12), coin('pax-gold', 'paxg', 'PAX Gold', 4000, 1e9), ...Array.from({ length: 120 }, (_, i) => coin('x' + i, 'x' + i, 'Coin ' + i, 1, 1e9 - i))]);
@@ -43,6 +47,9 @@ test('a full round, then an outage keeps the last good copy', async () => {
   const by = Object.fromEntries(d.items.map((i) => [i[1], i]));
   assert.equal(by.NVDA[4], 1.8e12); assert.equal(by.META[4], 1.5e12); assert.ok(by.GOLD[4] > 2.8e13 && by.GOLD[4] < 2.9e13); assert.ok(!by.PAXG);
   assert.equal(d.items[0][1], 'GOLD');
+  assert.equal(by['005930.KS'][3], 140); assert.ok(by['005930.KS'][4] > 9e11 && by['005930.KS'][4] < 9.2e11); assert.equal(by['005930.KS'].length, 8);
+  assert.equal(by['2222.SR'][4], 1.694e12); assert.equal(by['2222.SR'][8], '2026-12-24'); assert.equal(by['2222.SR'][5], null);
+  assert.ok(by.SILVER[4] > 2.4e12); assert.equal(new Set(d.items.map((i) => i[0] + i[1])).size, d.items.length);
   const before = kv.out, n = calls.length; down = true;
   await tick(env, NOW + 900e3);
   assert.equal(kv.out, before);
@@ -62,4 +69,23 @@ test('a token that ignores a split keeps its value, and one that follows it move
   assert.equal(state.companies.NVDA.cap, 1e11); assert.equal(state.companies.NVDA.price, 10); assert.ok(!state.companies.NVDA.held);
   priceCompanies(state, { NVDA: { price: 12 } }, 2, NOW + 2);
   assert.equal(state.companies.NVDA.price, 10);
+});
+test('a price in the wrong units is ignored, and funds move with their price', () => {
+  const x = { t: 'A', hl: 'A', price: 100 };
+  assert.equal(livePrice({ xyz: { A: { p: 100000, at: NOW } }, tokens: { A: { p: 110, at: NOW } } }, x, NOW).p, 110);
+  assert.equal(livePrice({ xyz: { A: { p: 100000, at: NOW } } }, x, NOW), null);
+  const s = { world: WORLD, tokens: { VOO: { p: 600, at: NOW } } };
+  setRefs(s, NOW); s.tokens.VOO.p = 660; setRefs(s, NOW);
+  assert.equal(build(s, NOW).items.find((i) => i[1] === 'VOO')[4], round6(1052.67e9 * 1.1));
+});
+const round6 = (n) => +n.toPrecision(6);
+test('the hand-checked list is tidy', () => {
+  const all = [...WORLD.companies, ...WORLD.funds, ...WORLD.metals];
+  assert.equal(new Set(all.map((x) => x[0])).size, all.length);
+  for (const x of [...WORLD.companies, ...WORLD.metals]) assert.ok(x[2] > 50 && x[3] > 0 && x[2] / x[3] < 500, x[0]);
+});
+test('a week of trade.xyz prices gives the change over seven days', () => {
+  const s = { world: WORLD }, meta = { universe: [{ name: 'xyz:SMSN' }] }, day = 864e5;
+  for (let i = 0; i <= 7; i++) readXyz(s, meta, [{ oraclePx: String(100 + i), prevDayPx: '100' }], NOW + i * day);
+  assert.ok(Math.abs(s.xyz.SMSN.w - 7) < 1e-9); assert.ok(s.xyz.SMSN.days.length <= 8);
 });
