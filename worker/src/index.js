@@ -84,11 +84,11 @@ export function build(state, now) {
   };
   for (const c of state.coins?.rows || []) items.push(['c', c.s, c.n, c.p, c.m, c.d, c.w ?? null, c.i ?? null]);
   for (const [t, name] of COMPANIES) {
-    const v = state.companies?.[t];
-    if (v && now - v.at < 2 * DAY && v.cap > 1e8 && v.cap < 2e13) add('s', t, name, v.price, v.cap, v.held ? null : v.change, v.held ? null : v.week, v.pic);
-    // No token for it? The last close will do
-    const c = state.closes?.[`${t}|United States`], s = state.shares?.[t], n = (s?.next || s)?.n;
-    if (!seen.has(t) && c && n && now - c.at < 8 * DAY) add('s', t, name, c.p, c.p * n, c.d, c.w);
+    const v = state.companies?.[t], c = state.closes?.[`${t}|United States`], s = state.shares?.[t], n = (s?.next || s)?.n;
+    const closed = c && n && now - c.at < 8 * DAY;
+    // Tokens on the later pages hardly trade, so their price can be days old or a few percent out. The last close beats them.
+    if (v && now - v.at < 2 * DAY && v.cap > 1e8 && v.cap < 2e13 && !(closed && v.page > 2)) add('s', t, name, v.price, v.cap, v.held ? null : v.change, v.held ? null : v.week, v.pic);
+    else if (closed) add('s', t, name, c.p, c.p * n, c.d, c.w, v?.pic);
   }
   for (const x of all.companies) {
     if (seen.has(x.t)) continue;

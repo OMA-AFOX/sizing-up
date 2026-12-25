@@ -3,6 +3,11 @@
   "checked": "2026-12-24",
   "companies": [
     ["2222.SR", "Saudi Aramco", 1694, 7.01, null, "2222|Saudi Arabia", 7.01],
+    ["PLTR", "Palantir", 501.56, 208.16, null, "PLTR|United States", 208.16],
+    ["TM", "Toyota", 259.8, 221.43, null, "7203|Japan", null],
+    ["SAP", "SAP", 236.64, 205.03, null, "SAP|Germany", 205.03],
+    ["BLK", "BlackRock", 174.45, 1130, null, "BLK|United States", 1130],
+    ["CVNA", "Carvana", 89.9, 81.49, null, "CVNA|United States", 81.49],
     ["005930.KS", "Samsung", 897.22, 137.78, "SMSN", "005930|Korea (South)", 137.78],
     ["000660.KS", "SK Hynix", 623.05, 883.54, "SKHX", "000660|Korea (South)", 883.54],
     ["SPCX", "SpaceX", 2107, 155.15, "SPCX", "SPCX|United States", 155.15],
