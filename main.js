@@ -104,7 +104,7 @@ function wire() {
   $('share').onclick = async () => {
     const text = $('answer').textContent;
     try {
-      if (navigator.share) await navigator.share({ title: 'Pecking Order', text: `If ${a[2]} were as big as ${b[2]}: ${text}`, url: location.href });
+      if (navigator.share) await navigator.share({ title: 'Sizing Up', text: `If ${a[2]} were as big as ${b[2]}: ${text}`, url: location.href });
       else { await navigator.clipboard.writeText(location.href); $('share').textContent = 'Link copied'; setTimeout(() => { $('share').textContent = 'Share'; }, 2000); }
     } catch { /* closed without sharing */ }
   };

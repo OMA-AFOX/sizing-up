@@ -1,8 +1,10 @@
-# Pecking Order
+# Sizing Up
 
 The world's biggest companies, coins, funds and metals in one ranking. Pick any two and see what one would cost if it were as big as the other.
 
-[Open it](https://afox.im/experiments/pecking-order/)
+[Open it](https://afox.im/experiments/sizing-up/)
+
+Called Pecking Order until 25 December 2026; the old address forwards here.
 
 No build step: serve this folder with `python3 -m http.server`. `npm test` checks the sums and the Worker. Arthur Fox Consulting copies `main` when it's released.
 

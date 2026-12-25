@@ -1,4 +1,4 @@
-// Pecking Order's data. A timer fetches prices and saves one copy; visitors only ever read that copy,
+// Sizing Up's data. A timer fetches prices and saves one copy; visitors only ever read that copy,
 // so the number of visitors never changes the number of API calls. See README.md for the sums.
 import { COMPANIES } from './companies.js';
 
@@ -9,7 +9,7 @@ const OZ_PER_TONNE = 32150.7466;
 const GOLD_TONNES = 224200;
 // Every holding of a fund that owns most of the world's big companies, with its closing price in dollars. Published each trading day.
 const HOLDINGS = 'https://www.ishares.com/us/products/239600/ishares-msci-acwi-etf/latest-holdings.csv';
-const WORLD = 'https://raw.githubusercontent.com/OMA-AFOX/pecking-order/main/world.json';
+const WORLD = 'https://raw.githubusercontent.com/OMA-AFOX/sizing-up/main/world.json';
 const AGENT = 'afox-market/1.0 (https://afox.im)';
 const DAY = 86400e3;
 // The list of share tokens is long, so read one page of it at a time, busiest first
