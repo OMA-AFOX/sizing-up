@@ -3,15 +3,10 @@ import { id, price, ratio, swap, unit, worth } from './calc.js';
 const DATA = 'https://afox-market.afox-im.workers.dev/data';
 const $ = (i) => document.getElementById(i);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const EGG = 'M0-100C32-100 56-52 56-20 56 14 32 36 0 36S-56 14-56-20C-56-52-32-100 0-100Z'; // sits on y=36
-const FILL = { c: '#2f7fb8', s: '#e9c39b', m: '#f3b61f', e: '#8fc27a' };
-const SPOTS = { c: '#1f5f8e', s: '#a8703a', m: '#fbe08a', e: '#4c7f3a' };
-const speckles = (k) => (k === 'm' ? `<path d="M-30-46q8-26 22-34" fill="none" stroke="${SPOTS.m}" stroke-width="9" stroke-linecap="round"/>` : [[-22, -40, 6], [14, -62, 5], [26, -18, 7], [-8, -8, 5], [-34, -8, 4], [2, -34, 3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${SPOTS[k]}"/>`).join(''));
-const METAL = { SILVER: '#b4bcc6', PLATINUM: '#d3d9d6', PALLADIUM: '#9aa0a8' };
-const egg = (k, t) => `<path d="${EGG}" fill="${(k === 'm' && METAL[t]) || FILL[k]}"/>${k === 'm' && METAL[t] ? speckles(k).replace(SPOTS.m, '#fff') : speckles(k)}`;
-const icon = (k, t) => `<svg viewBox="-60 -104 120 144" aria-hidden="true">${egg(k, t)}</svg>`;
-
-const logo = (i) => (i[7] ? `<img src="https://coin-images.coingecko.com/coins/images/${esc(i[7])}" alt="" width="30" height="30" loading="lazy" data-kind="${i[0]}">` : icon(i[0], i[1]));
+const SYMBOL = { GOLD: 'Au', SILVER: 'Ag', PLATINUM: 'Pt', PALLADIUM: 'Pd' };
+// Initials stand in where there's no logo, or it won't load
+const initials = (i) => `<span class="mark ${i[0] === 'm' ? i[1] : ''}" aria-hidden="true">${esc(SYMBOL[i[1]] || i[2].replace(/[^\p{L}\p{N} ]/gu, '').split(' ').filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase())}</span>`;
+const logo = (i) => (i[7] ? `<img class="mark" src="https://coin-images.coingecko.com/coins/images/${esc(i[7])}" alt="" width="32" height="32" loading="lazy" data-key="${esc(id(i))}">` : initials(i));
 
 let items = [], a, b, kind = '', sort = 4, shown = 100, slot = 'a';
 const find = (key) => items.find((i) => id(i).toLowerCase() === key?.toLowerCase());
@@ -48,20 +43,16 @@ function show(view) {
 }
 
 function drawCompare() {
-  $('slot-a').textContent = a[2];
-  $('slot-b').textContent = b[2];
-  const s = swap(a, b);
-  const u = unit(a);
+  $('slot-a').innerHTML = `${logo(a)}<span>${esc(a[2])}</span>`;
+  $('slot-b').innerHTML = `${logo(b)}<span>${esc(b[2])}</span>`;
+  const s = swap(a, b), u = unit(a);
   $('answer').innerHTML = `${esc(u[0].toUpperCase() + u.slice(1))} would cost <em>${price(s.price)}</em>, not ${price(a[3])}.`;
   $('ratio').textContent = ratio(a, b);
+  $('facts').innerHTML = `<tr><th></th><th>Price</th><th>7 days</th><th>Worth</th></tr>` + [a, b].map((i, n) => `<tr><td><i class="${n ? 'b' : 'a'}"></i>${esc(i[2])}</td><td>${price(i[3])}</td><td>${change(i[6])}</td><td>${worth(i[4])}</td></tr>`).join('');
+  // The smaller square sits inside the bigger one
   const big = Math.max(a[4], b[4]);
-  const part = (i, x) => {
-    const k = Math.max(0.018, Math.sqrt(i[4] / big)) * 1.62; // areas are to scale, down to a speck
-    return `<g style="transform:translate(${x}px,${236 - 36 * k}px) scale(${k})">${egg(i[0], i[1])}</g>`;
-  };
-  $('eggs').innerHTML = `<path d="M20 239H700" stroke="#ffd25e" stroke-width="6" stroke-linecap="round"/>${part(a, 180)}${part(b, 540)}`;
-  $('labels').innerHTML = [a, b].map((i) => `<div><b>${esc(i[2])}</b><br>${worth(i[4])}</div>`).join('');
-  $('eggs').setAttribute('aria-label', `Two eggs drawn to scale: ${a[2]} at ${worth(a[4])} and ${b[2]} at ${worth(b[4])}`);
+  $('scale').innerHTML = [[a, 'a'], [b, 'b']].sort(([x], [y]) => y[4] - x[4]).map(([i, c]) => { const w = Math.max(0.8, Math.sqrt(i[4] / big) * 100); return `<div class="${c}" style="width:${w}%;height:${w}%"></div>`; }).join('');
+  $('scale').setAttribute('aria-label', `Two squares drawn to scale: ${a[2]} at ${worth(a[4])} and ${b[2]} at ${worth(b[4])}`);
   if (!$('compare').hidden) show('compare');
 }
 
@@ -82,7 +73,7 @@ function openPicker(which) {
 function drawPicker() {
   const q = $('picker-find').value.trim().toLowerCase();
   const got = items.filter((i) => matches(i, q)).slice(0, 80);
-  $('picker-list').innerHTML = got.map((i) => `<li><button class="pick" data-id="${esc(id(i))}">${icon(i[0], i[1])}<span class="name">${esc(i[2])}</span><span>${worth(i[4])}</span></button></li>`).join('') || '<li>Nothing by that name.</li>';
+  $('picker-list').innerHTML = got.map((i) => `<li><button class="pick" data-id="${esc(id(i))}">${logo(i)}<span class="name">${esc(i[2])}</span><span>${worth(i[4])}</span></button></li>`).join('') || '<li>Nothing by that name.</li>';
 }
 function choose(which, item) {
   const other = which === 'a' ? b : a;
@@ -140,8 +131,7 @@ function wire() {
     for (const x of document.querySelectorAll('.head button')) x.setAttribute('aria-pressed', x === hit);
     drawList();
   };
-  // A logo that won't load is swapped for an egg
-  $('list').addEventListener('error', (e) => { if (e.target.dataset?.kind) e.target.outerHTML = icon(e.target.dataset.kind); }, true);
+  document.addEventListener('error', (e) => { const i = find(e.target.dataset?.key); if (i) e.target.outerHTML = initials(i); }, true);
   $('find').oninput = () => { shown = 100; drawList(); };
   $('more').onclick = () => { shown += 100; drawList(); };
   addEventListener('hashchange', () => { if (location.hash.includes('/')) { fromLink(); drawCompare(); show('compare'); } });
