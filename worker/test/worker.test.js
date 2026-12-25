@@ -53,9 +53,11 @@ test('a token that ignores a split keeps its value, and one that follows it move
   const shares = { ...nextShares({ n: 1e9, end: 'a' }, { n: 1e10, end: 'b' }), checked: 1 };
   assert.equal(shares.n, 1e9);
   const state = { shares: { NVDA: shares, NFLX: { n: 4e9, end: 'a' } } };
-  priceCompanies(state, { NVDA: { price: 100 }, NFLX: { price: 650 } }, 1, NOW);
+  priceCompanies(state, { NVDA: { price: 100 }, NFLX: { price: 650, ondo: true } }, 1, NOW);
   assert.equal(state.companies.NVDA.cap, 1e11);
   assert.equal(state.companies.NFLX.price, 65); assert.equal(state.companies.NFLX.cap, 2.6e11);
+  priceCompanies(state, { NFLX: { price: 66 } }, 1, NOW + 1);
+  assert.equal(state.companies.NFLX.price, 66); assert.ok(!state.companies.NFLX.held);
   priceCompanies(state, { NVDA: { price: 10 } }, 1, NOW + 1);
   assert.equal(state.companies.NVDA.cap, 1e11); assert.equal(state.companies.NVDA.price, 10); assert.ok(!state.companies.NVDA.held);
   priceCompanies(state, { NVDA: { price: 12 } }, 2, NOW + 2);

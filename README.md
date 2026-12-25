@@ -8,11 +8,11 @@ No build step: serve this folder with `python3 -m http.server`. `npm test` check
 
 ## Where the numbers come from
 
-`worker/` is a small Cloudflare Worker, `afox-market`. Every 5 minutes it does one job in turn: coins and gold, share prices (one of four pages each time, so each company updates about hourly), then SEC share counts. It saves one copy, and visitors only read that, so more visitors never means more API calls.
+`worker/` is a small Cloudflare Worker, `afox-market`. Every 5 minutes it does one job in turn: coins and gold, share prices (one of six pages each time, so each company updates about every 90 minutes), then SEC share counts. It saves one copy, and visitors only read that, so more visitors never means more API calls.
 
 - **Coins and gold:** CoinGecko's top 250, without wrapped or staked copies. Gold's price comes from the PAXG token, times the World Gold Council's estimate of all gold ever mined.
 - **Companies:** the price of a token that follows the share (xStocks or Ondo, also from CoinGecko) times the share count in the latest SEC filing. A company with no token, or no recent count, is left out.
-- **Splits:** some tokens follow a split and some ignore it, and stand for ten new shares instead. So a jump in the price or the share count is only believed once the other jumps too. For a past split the token ignored, `companies.js` says how many shares it stands for (Netflix 10, ServiceNow 5, CrowdStrike 4).
+- **Splits:** xStocks tokens follow a split. Ondo's ignore it, and stand for ten new shares instead. So a jump in the price or the share count is only believed once the other jumps too. For a past split, `companies.js` says how many shares an Ondo token stands for (Netflix 10, ServiceNow 5, Carvana 5, CrowdStrike 4). Check this when adding a company.
 - **Left out:** Alibaba, whose SEC share count is about ten times too small, and Berkshire Hathaway and Visa, whose filings split it by share class.
 
 ## Limits, all on free plans

@@ -9,7 +9,7 @@ const OZ_PER_TONNE = 32150.7466;
 const GOLD_TONNES = 224200;
 const DAY = 86400e3;
 // The list of share tokens is long, so read one page of it at a time, busiest first
-const STOCK_PAGES = 4;
+const STOCK_PAGES = 6;
 
 // Copies of something already in the list: wrapped or staked coins, and tokens standing in for gold, stocks, loans or funds
 const COPY = /wrapped|staked|bridged|\bpeg(ged)?\b|xstock|tokenized|\bgold\b|treasury|heloc|\bfunds?\b|\bCLO\b|\bSS(TN|TL|L)\b|\bvault\b|warrants|dollar yield|usyc|fasanara|\b[a-z]{1,3}eth\b/i;
@@ -25,7 +25,7 @@ export function sharePrices(tokens) {
     const m = /^([A-Z.]+?)(X|ON)$/.exec((t.symbol || '').toUpperCase());
     if (!m || !/xstock|ondo/i.test(t.name) || !(t.current_price > 0)) continue;
     const volume = t.total_volume || 0;
-    if (!best[m[1]] || volume > best[m[1]].volume) best[m[1]] = { price: t.current_price, change: t.price_change_percentage_24h ?? null, volume };
+    if (!best[m[1]] || volume > best[m[1]].volume) best[m[1]] = { price: t.current_price, change: t.price_change_percentage_24h ?? null, volume, ondo: m[2] === 'ON' };
   }
   return best;
 }
@@ -93,10 +93,10 @@ export function priceCompanies(state, prices, page, now) {
     const p = prices[t], shares = state.shares?.[t], old = state.companies[t];
     if (!p || !shares?.n) continue;
     if (old?.page < page && now - old.at < DAY / 4) continue; // an earlier page has a busier token for it
-    let v = valueCompany(p.price / split, shares, adr, old);
+    let v = valueCompany(p.price / (p.ondo ? split : 1), shares, adr, old);
     if (v.held && shares.next) { // the price and the filings agree there was a split
       Object.assign(shares, shares.next, { next: undefined });
-      v = valueCompany(p.price / split, shares, adr);
+      v = valueCompany(p.price / (p.ondo ? split : 1), shares, adr);
     }
     state.companies[t] = { ...v, change: p.change, page, at: now };
   }

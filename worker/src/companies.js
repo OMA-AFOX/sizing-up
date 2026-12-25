@@ -1,5 +1,5 @@
 // Ticker, name, SEC filer number, and for foreign companies how many ordinary shares one US-listed share stands for.
-// Last, if the token ignored a past split: how many of today's shares it stands for.
+// Last, for a past split: how many of today's shares one Ondo token stands for. xStocks tokens follow splits, Ondo's don't.
 export const COMPANIES = [
   ["NVDA", "Nvidia", "0001045810"],
   ["AAPL", "Apple", "0000320193"],
@@ -112,7 +112,7 @@ export const COMPANIES = [
   ["HPQ", "HP", "0000047217"],
   ["SMCI", "Supermicro", "0001375365"],
   ["MRVL", "Marvell", "0001835632"],
-  ["CVNA", "Carvana", "0001690820"],
+  ["CVNA", "Carvana", "0001690820", 1, 5],
   ["FIG", "Figma", "0001579878"],
   ["CRWV", "CoreWeave", "0001769628"],
   ["IONQ", "IonQ", "0001824920"],
