@@ -12,7 +12,7 @@ No build step: serve this folder with `python3 -m http.server`. `npm test` check
 
 - **Coins and gold:** CoinGecko's top 250, without wrapped or staked copies. Gold's price comes from the PAXG token, times the World Gold Council's estimate of all gold ever mined.
 - **Companies:** the price of a token that follows the share (xStocks or Ondo, also from CoinGecko) times the share count in the latest SEC filing. A company with no token, or no recent count, is left out.
-- **Splits:** some tokens follow a split and some ignore it, and stand for ten new shares instead. So a jump in the price or the share count is only believed once the other jumps too. For a past split the token ignored, `companies.js` says how many shares it stands for (Netflix 10, ServiceNow 5).
+- **Splits:** some tokens follow a split and some ignore it, and stand for ten new shares instead. So a jump in the price or the share count is only believed once the other jumps too. For a past split the token ignored, `companies.js` says how many shares it stands for (Netflix 10, ServiceNow 5, CrowdStrike 4).
 - **Left out:** Alibaba, whose SEC share count is about ten times too small, and Berkshire Hathaway and Visa, whose filings split it by share class.
 
 ## Limits, all on free plans

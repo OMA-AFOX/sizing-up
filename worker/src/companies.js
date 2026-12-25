@@ -68,7 +68,7 @@ export const COMPANIES = [
   ["HON", "Honeywell", "0000773840"],
   ["DE", "John Deere", "0000315189"],
   ["PANW", "Palo Alto Networks", "0001327567"],
-  ["CRWD", "CrowdStrike", "0001535527"],
+  ["CRWD", "CrowdStrike", "0001535527", 1, 4],
   ["APP", "AppLovin", "0001751008"],
   ["ANET", "Arista", "0001596532"],
   ["GEV", "GE Vernova", "0001996810"],
