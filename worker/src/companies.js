@@ -1,4 +1,5 @@
 // Ticker, name, SEC filer number, and for foreign companies how many ordinary shares one US-listed share stands for.
+// Last, if the token ignored a past split: how many of today's shares it stands for.
 export const COMPANIES = [
   ["NVDA", "Nvidia", "0001045810"],
   ["AAPL", "Apple", "0000320193"],
@@ -14,7 +15,7 @@ export const COMPANIES = [
   ["ORCL", "Oracle", "0001341439"],
   ["MA", "Mastercard", "0001141391"],
   ["XOM", "ExxonMobil", "0002115436"],
-  ["NFLX", "Netflix", "0001065280"],
+  ["NFLX", "Netflix", "0001065280", 1, 10],
   ["JNJ", "Johnson & Johnson", "0000200406"],
   ["COST", "Costco", "0000909832"],
   ["HD", "Home Depot", "0000354950"],
@@ -45,7 +46,7 @@ export const COMPANIES = [
   ["PEP", "PepsiCo", "0000077476"],
   ["INTU", "Intuit", "0000896878"],
   ["UBER", "Uber", "0001543151"],
-  ["NOW", "ServiceNow", "0001373715"],
+  ["NOW", "ServiceNow", "0001373715", 1, 5],
   ["VZ", "Verizon", "0000732712"],
   ["QCOM", "Qualcomm", "0000804328"],
   ["CAT", "Caterpillar", "0000018230"],
@@ -131,7 +132,6 @@ export const COMPANIES = [
   ["RIOT", "Riot", "0001167419"],
   ["MRNA", "Moderna", "0001682852"],
   ["TSM", "TSMC", "0001046179", 5],
-  ["BABA", "Alibaba", "0001577552", 8],
   ["ASML", "ASML", "0000937966", 1],
   ["NVO", "Novo Nordisk", "0000353278", 1],
   ["SAP", "SAP", "0001000184", 1],

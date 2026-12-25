@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { tick, isCopy, sharePrices, latestShares, valueCompany } from '../src/index.js';
+import worker, { tick, isCopy, sharePrices, latestShares, valueCompany, nextShares, priceCompanies } from '../src/index.js';
 
 const NOW = Math.floor(Date.parse('2026-12-24T00:00:00Z') / 900e3) * 900e3; // job 0
 const coin = (id, symbol, name, p, m) => ({ id, symbol, name, current_price: p, market_cap: m, price_change_percentage_24h: 1.5, total_volume: 5 });
@@ -48,4 +48,16 @@ test('a full round, then an outage keeps the last good copy', async () => {
   assert.equal(kv.out, before);
   for (let i = 0; i < 50; i++) await worker.fetch(new Request('https://x/data'), env);
   assert.equal(calls.length, n + 1); // visitors never cause a call
+});
+test('a token that ignores a split keeps its value, and one that follows it moves over', () => {
+  const shares = { ...nextShares({ n: 1e9, end: 'a' }, { n: 1e10, end: 'b' }), checked: 1 };
+  assert.equal(shares.n, 1e9);
+  const state = { shares: { NVDA: shares, NFLX: { n: 4e9, end: 'a' } } };
+  priceCompanies(state, { NVDA: { price: 100 }, NFLX: { price: 650 } }, 1, NOW);
+  assert.equal(state.companies.NVDA.cap, 1e11);
+  assert.equal(state.companies.NFLX.price, 65); assert.equal(state.companies.NFLX.cap, 2.6e11);
+  priceCompanies(state, { NVDA: { price: 10 } }, 1, NOW + 1);
+  assert.equal(state.companies.NVDA.cap, 1e11); assert.equal(state.companies.NVDA.price, 10); assert.ok(!state.companies.NVDA.held);
+  priceCompanies(state, { NVDA: { price: 12 } }, 2, NOW + 2);
+  assert.equal(state.companies.NVDA.price, 10);
 });

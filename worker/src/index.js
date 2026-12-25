@@ -8,6 +8,8 @@ const OZ_PER_TONNE = 32150.7466;
 // World Gold Council, all gold ever mined, end of Q3 2026
 const GOLD_TONNES = 224200;
 const DAY = 86400e3;
+// The list of share tokens is long, so read one page of it at a time, busiest first
+const STOCK_PAGES = 4;
 
 // Copies of something already in the list: wrapped or staked coins, and tokens standing in for gold, stocks, loans or funds
 const COPY = /wrapped|staked|bridged|\bpeg(ged)?\b|xstock|tokenized|\bgold\b|treasury|heloc|\bfunds?\b|\bCLO\b|\bSS(TN|TL|L)\b|\bvault\b|warrants|dollar yield|usyc|fasanara|\b[a-z]{1,3}eth\b/i;
@@ -51,7 +53,7 @@ export function build(state, now) {
   for (const c of state.coins?.rows || []) items.push(['c', c.s, c.n, c.p, c.m, c.d]);
   for (const [t, name] of COMPANIES) {
     const v = state.companies?.[t];
-    if (v && v.cap > 1e8 && v.cap < 2e13) items.push(['s', t, name, round(v.price), round(v.cap), v.held ? null : round(v.change)]);
+    if (v && now - v.at < 2 * DAY && v.cap > 1e8 && v.cap < 2e13) items.push(['s', t, name, round(v.price), round(v.cap), v.held ? null : round(v.change)]);
   }
   if (state.gold) items.push(['m', 'GOLD', 'Gold', round(state.gold.p), round(state.gold.p * OZ_PER_TONNE * GOLD_TONNES), round(state.gold.d)]);
   items.sort((a, b) => b[4] - a[4]);
@@ -78,15 +80,32 @@ async function fetchCoins(state, env, now) {
 }
 
 async function fetchStocks(state, env, now) {
-  const tokens = await getJson(`${GECKO}&category=tokenized-stock&order=volume_desc&per_page=250&page=1`, key(env));
+  const page = (Math.floor(now / 60e3 / (env.PACE || 5) / 3) % STOCK_PAGES) + 1;
+  const tokens = await getJson(`${GECKO}&category=tokenized-stock&order=volume_desc&per_page=250&page=${page}`, key(env));
   if (!Array.isArray(tokens)) throw new Error('Stock list looks wrong');
-  const prices = sharePrices(tokens);
-  state.companies ||= {};
-  for (const [t, , , adr = 1] of COMPANIES) {
-    const p = prices[t], shares = state.shares?.[t];
-    if (p && shares?.n) state.companies[t] = { ...valueCompany(p.price, shares, adr, state.companies[t]), change: p.change };
-  }
+  priceCompanies(state, sharePrices(tokens), page, now);
   state.stocksAt = now;
+}
+
+export function priceCompanies(state, prices, page, now) {
+  state.companies ||= {};
+  for (const [t, , , adr = 1, split = 1] of COMPANIES) {
+    const p = prices[t], shares = state.shares?.[t], old = state.companies[t];
+    if (!p || !shares?.n) continue;
+    if (old?.page < page && now - old.at < DAY / 4) continue; // an earlier page has a busier token for it
+    let v = valueCompany(p.price / split, shares, adr, old);
+    if (v.held && shares.next) { // the price and the filings agree there was a split
+      Object.assign(shares, shares.next, { next: undefined });
+      v = valueCompany(p.price / split, shares, adr);
+    }
+    state.companies[t] = { ...v, change: p.change, page, at: now };
+  }
+}
+
+/** Some tokens ignore a split and stand for ten new shares. So don't take a count that has jumped until the price jumps too. */
+export function nextShares(had, found) {
+  const jump = had?.n && found ? found.n / had.n : 1;
+  return jump > 1.8 || jump < 0.55 ? { ...had, next: found } : { ...had, ...found };
 }
 
 /** Share counts move slowly, so check a few companies at a time, those never checked first */
@@ -107,7 +126,7 @@ async function fetchShares(state, now, count) {
       if (!done) throw e;
       break; // keep the ones that worked, and carry on from here next time
     }
-    state.shares[t] = { ...(found || state.shares[t]), checked: now };
+    state.shares[t] = { ...nextShares(state.shares[t], found), checked: now };
     done++;
   }
 }
