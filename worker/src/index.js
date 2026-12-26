@@ -9,6 +9,9 @@ const OZ_PER_TONNE = 32150.7466;
 const GOLD_TONNES = 224200;
 // Every holding of a fund that owns most of the world's big companies, with its closing price in dollars. Published each trading day.
 const HOLDINGS = 'https://www.ishares.com/us/products/239600/ishares-msci-acwi-etf/latest-holdings.csv';
+// How much of each currency a dollar buys, for Adding Up. Free, with no key.
+const RATES = 'https://api.frankfurter.dev/v2/rates?base=usd';
+const CURRENCIES = new Set('GBP EUR BRL AUD CAD CHF JPY INR CNY HKD SGD NZD SEK NOK DKK PLN CZK MXN ZAR AED SAR KRW TRY ILS THB'.split(' '));
 const WORLD = 'https://raw.githubusercontent.com/OMA-AFOX/sizing-up/main/world.json';
 const AGENT = 'afox-market/1.0 (https://afox.im)';
 const DAY = 86400e3;
@@ -105,7 +108,7 @@ export function build(state, now) {
   }
   if (state.gold) add('m', 'GOLD', 'Gold', state.gold.p, state.gold.p * OZ_PER_TONNE * GOLD_TONNES, state.gold.d, state.gold.w);
   items.sort((a, b) => b[4] - a[4]);
-  return { built: now, coins: state.coins?.at || null, companies: state.stocksAt || null, items };
+  return { built: now, coins: state.coins?.at || null, companies: state.stocksAt || null, fx: state.fx, items };
 }
 
 /** A fund's checked size belongs to the price on that day, so remember the first price seen for it */
@@ -117,6 +120,8 @@ export function setRefs(state, now) {
     if (l) state.refs[x.t] = { p: l.p, worth: x.worth };
   }
 }
+
+export const readRates = (rows) => Object.fromEntries(rows.filter((x) => CURRENCIES.has(x.quote) && x.rate > 0).map((x) => [x.quote, x.rate]));
 
 async function getJson(url, headers = {}, init = {}) {
   const r = await fetch(url, { ...init, headers: { 'User-Agent': AGENT, Accept: 'application/json', ...headers } });
@@ -259,6 +264,8 @@ export async function tick(env, now) {
         state.worldAt = now;
         const w = await getJson(WORLD).catch(() => null);
         if (w?.companies?.length) state.world = w;
+        const rates = await getJson(RATES).catch(() => null);
+        if (Array.isArray(rates)) state.fx = { ...state.fx, ...readRates(rates) };
         try {
           const r = await fetch(HOLDINGS, { headers: { 'User-Agent': AGENT } });
           if (!r.ok) throw new Error(`iShares said ${r.status}`);

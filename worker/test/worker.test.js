@@ -37,6 +37,7 @@ test('a full round, then an outage keeps the last good copy', async () => {
     calls.push(url);
     if (down) return new Response('busy', { status: 429 });
     if (url.includes('githubusercontent')) return Response.json(WORLD);
+    if (url.includes('frankfurter')) return Response.json([{ base: 'USD', quote: 'GBP', rate: 0.78 }, { base: 'USD', quote: 'AAVE', rate: 0.01 }]);
     if (url.includes('ishares')) return new Response(CSV('Dec 23, 2026', 1));
     if (url.includes('hyperliquid')) return Response.json([{ universe: [{ name: 'xyz:SMSN' }, { name: 'xyz:SILVER' }] }, [{ oraclePx: '140', prevDayPx: '133.33' }, { oraclePx: '43', prevDayPx: '43' }]]);
     if (url.includes('sec.gov')) return url.includes('/dei/') && !url.includes('0001326801') ? Response.json({ units: { shares: [{ end: '2026-10-20', filed: '2026-10-30', val: 1e10 }] } }) : url.includes('us-gaap') ? Response.json({ units: { shares: [{ end: '2026-09-30', filed: '2026-10-30', val: 2.5e9 }] } }) : new Response('', { status: 404 });
@@ -48,7 +49,7 @@ test('a full round, then an outage keeps the last good copy', async () => {
   const d = await (await worker.fetch(new Request('https://x/data'), env)).json();
   const by = Object.fromEntries(d.items.map((i) => [i[1], i]));
   assert.equal(by.NVDA[4], 1.8e12); assert.equal(by.META[4], 1.5e12); assert.ok(by.GOLD[4] > 2.8e13 && by.GOLD[4] < 2.9e13); assert.ok(!by.PAXG);
-  assert.equal(d.items[0][1], 'GOLD');
+  assert.equal(d.items[0][1], 'GOLD'); assert.deepEqual(d.fx, { GBP: 0.78 });
   assert.equal(by['005930.KS'][3], 140); assert.ok(by['005930.KS'][4] > 9e11 && by['005930.KS'][4] < 9.2e11); assert.equal(by['005930.KS'].length, 8);
   assert.equal(by['2222.SR'][4], 1.694e12); assert.equal(by['2222.SR'].length, 8);
   assert.ok(by.SILVER[4] > 2.4e12); assert.equal(new Set(d.items.map((i) => i[0] + i[1])).size, d.items.length);
