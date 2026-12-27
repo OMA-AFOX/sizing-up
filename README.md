@@ -24,7 +24,7 @@ No build step: serve this folder with `python3 -m http.server`. `npm test` check
 ## Limits, all on free plans
 
 - CoinGecko: 2 calls every 15 minutes, about 6,000 a month. The free Demo plan allows 10,000. It needs the credit shown in the footer and doesn't cover commercial use.
-- Cloudflare Workers: 100,000 requests a day, shared with the scoreboard. KV: 576 writes a day of 1,000.
+- Cloudflare Workers: 100,000 requests a day, shared with the scoreboard. KV: 288 writes a day of 1,000 (one per update, plus one for each failure). Keep it under 500, as Cloudflare emails every day it passes half.
 
 ## Publishing the Worker
 

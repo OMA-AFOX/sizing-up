@@ -252,9 +252,24 @@ async function fetchShares(state, now, count) {
 
 const key = (env) => (env.COINGECKO_KEY ? { 'x-cg-demo-api-key': env.COINGECKO_KEY } : {});
 
+/**
+ * Everything is saved under one key, `all`: the list visitors see, a line break, then the working data. Saving once
+ * instead of twice keeps the free plan's daily writes under half, which is when Cloudflare starts sending emails.
+ * `out` and `state` are the older separate copies, read only if `all` is missing.
+ */
+const pack = (out, state) => `${JSON.stringify(out)}\n${JSON.stringify(state)}`;
+async function readState(env) {
+  const all = await env.DATA.get('all');
+  return (all ? JSON.parse(all.slice(all.indexOf('\n') + 1)) : await env.DATA.get('state', 'json')) || {};
+}
+async function readOut(env) {
+  const all = await env.DATA.get('all');
+  return all ? all.slice(0, all.indexOf('\n')) : env.DATA.get('out');
+}
+
 /** One small job each time, to stay inside the free plan's 10 milliseconds of computing */
 export async function tick(env, now) {
-  const state = (await env.DATA.get('state', 'json')) || {};
+  const state = await readState(env);
   const job = Math.floor(now / 60e3 / (env.PACE || 5)) % 3;
   try {
     if (job === 0) await fetchCoins(state, env, now);
@@ -281,8 +296,7 @@ export async function tick(env, now) {
     await env.DATA.put('error', `${new Date(now).toISOString()} job ${job}: ${e}`); // the last good copy stays up
     return;
   }
-  await env.DATA.put('state', JSON.stringify(state));
-  await env.DATA.put('out', JSON.stringify(build(state, now)));
+  await env.DATA.put('all', pack(build(state, now), state));
 }
 
 export default {
@@ -290,7 +304,7 @@ export default {
   async fetch(request, env) {
     const cors = { 'Access-Control-Allow-Origin': '*' };
     if (request.method !== 'GET' || new URL(request.url).pathname !== '/data') return new Response('Not found', { status: 404, headers: cors });
-    const body = await env.DATA.get('out');
+    const body = await readOut(env);
     if (!body) return new Response('No data yet', { status: 503, headers: cors });
     return new Response(body, { headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' } });
   },

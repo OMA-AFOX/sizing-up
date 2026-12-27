@@ -53,9 +53,10 @@ test('a full round, then an outage keeps the last good copy', async () => {
   assert.equal(by['005930.KS'][3], 140); assert.ok(by['005930.KS'][4] > 9e11 && by['005930.KS'][4] < 9.2e11); assert.equal(by['005930.KS'].length, 8);
   assert.equal(by['2222.SR'][4], 1.694e12); assert.equal(by['2222.SR'].length, 8);
   assert.ok(by.SILVER[4] > 2.4e12); assert.equal(new Set(d.items.map((i) => i[0] + i[1])).size, d.items.length);
-  const before = kv.out, n = calls.length; down = true;
+  assert.deepEqual(Object.keys(kv), ['all']);
+  const before = kv.all, n = calls.length; down = true;
   await tick(env, NOW + 2700e3);
-  assert.equal(kv.out, before);
+  assert.equal(kv.all, before);
   for (let i = 0; i < 50; i++) await worker.fetch(new Request('https://x/data'), env);
   assert.equal(calls.length, n + 1); // visitors never cause a call
 });
